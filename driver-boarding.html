@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#060810">
+<title>OAU Transit — Driver Boarding</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-96x96.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="backend.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&family=Clash+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#060810;--surface:#0c0f1a;--card:#111520;--card2:#171c2e;
+  --border:rgba(255,255,255,.06);--border2:rgba(255,255,255,.11);
+  --text:#e6e8f0;--muted:#5c6180;--muted2:#8890b0;
+  --green:#00f07b;--green-dim:rgba(0,240,123,.1);
+  --amber:#ffb800;--amber-dim:rgba(255,184,0,.1);
+  --red:#ff4560;--red-dim:rgba(255,69,96,.1);
+  --blue:#3d8ef8;--blue-dim:rgba(61,142,248,.1);
+  --r:16px;--r-sm:10px;
+}
+html,body{min-height:100%;font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+
+/* ── TOPBAR ── */
+.topbar{position:sticky;top:0;z-index:300;display:flex;align-items:center;gap:12px;padding:0 18px;height:56px;background:rgba(6,8,16,.92);backdrop-filter:blur(24px);border-bottom:1px solid var(--border)}
+.logo{font-family:'Clash Display',sans-serif;font-size:17px;font-weight:700;letter-spacing:-.3px}
+.logo-accent{color:var(--amber)}
+.sep{width:1px;height:16px;background:var(--border2)}
+.topbar-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.live-pill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:100px;background:rgba(255,184,0,.08);border:1px solid rgba(255,184,0,.2);font-size:10px;font-weight:700;color:var(--amber)}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--amber);animation:blink 1.2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.btn-sm{padding:6px 13px;border-radius:100px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-family:'Outfit',sans-serif;font-size:12px;cursor:pointer;transition:.2s;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.btn-sm:hover{color:var(--text);border-color:var(--border2)}
+
+/* ── MAIN ── */
+.main{padding:20px 16px 120px;max-width:480px;margin:0 auto}
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sh h2{font-family:'Clash Display',sans-serif;font-size:17px;font-weight:600}
+.badge{padding:3px 10px;border-radius:100px;font-size:10px;font-weight:700;letter-spacing:.04em;border:1px solid}
+.badge-g{background:var(--green-dim);color:var(--green);border-color:rgba(0,240,123,.2)}
+.badge-a{background:var(--amber-dim);color:var(--amber);border-color:rgba(255,184,0,.2)}
+.badge-b{background:var(--blue-dim);color:var(--blue);border-color:rgba(61,142,248,.2)}
+.badge-r{background:var(--red-dim);color:var(--red);border-color:rgba(255,69,96,.2)}
+
+/* ── MY BUS CARD ── */
+.my-bus-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:20px;margin-bottom:20px}
+.bus-name{font-family:'Clash Display',sans-serif;font-size:28px;font-weight:700;color:var(--amber);line-height:1}
+.bus-plate{font-family:'DM Mono',monospace;font-size:16px;color:var(--muted2);margin-top:6px;letter-spacing:.06em}
+.bus-driver{font-size:13px;color:var(--muted);margin-top:4px}
+
+/* ── SLOT INDICATOR ── */
+.slot-indicator{background:var(--card2);border:1px solid var(--border);border-radius:var(--r-sm);padding:18px;margin-bottom:20px}
+.slot-now-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-family:'DM Mono',monospace;margin-bottom:10px}
+.slot-now-row{display:flex;align-items:flex-end;justify-content:space-between}
+.slot-dep-time{font-family:'Clash Display',sans-serif;font-size:40px;font-weight:700;color:var(--text);line-height:1}
+.slot-now-right{text-align:right}
+.slot-countdown{font-family:'Clash Display',sans-serif;font-size:18px;font-weight:700;color:var(--amber)}
+.slot-status-txt{font-size:12px;color:var(--muted);margin-top:4px}
+.slot-pax-count{font-size:13px;color:var(--muted2);margin-top:6px}
+.no-slot{text-align:center;color:var(--muted);padding:20px;font-size:14px}
+
+/* ── PASSENGER COUNTER ── */
+.pax-counter{background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:24px;text-align:center;margin-bottom:20px}
+.pax-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-family:'DM Mono',monospace;margin-bottom:14px}
+.pax-display{display:flex;align-items:flex-end;justify-content:center;gap:6px;margin-bottom:16px}
+.pax-num{font-family:'Clash Display',sans-serif;font-size:72px;font-weight:700;line-height:1}
+.pax-sep{font-family:'Clash Display',sans-serif;font-size:28px;color:var(--muted);padding-bottom:8px}
+.pax-cap{font-family:'Clash Display',sans-serif;font-size:36px;font-weight:700;color:var(--muted2);padding-bottom:6px}
+.pax-bar-track{height:10px;background:var(--card2);border-radius:5px;overflow:hidden;margin-bottom:18px}
+.pax-bar-fill{height:100%;border-radius:5px;background:var(--green);transition:width .4s}
+.pax-bar-fill.amber{background:var(--amber)}
+.pax-bar-fill.red{background:var(--red)}
+.pax-actions{display:flex;gap:10px;justify-content:center}
+.btn-pax{width:56px;height:56px;border-radius:50%;font-size:26px;font-weight:700;border:none;cursor:pointer;transition:.2s}
+.btn-pax.add{background:var(--amber);color:#000}
+.btn-pax.add:hover{opacity:.88}
+.btn-pax.sub{background:var(--card2);color:var(--muted);border:1px solid var(--border2)}
+.btn-pax.sub:hover{color:var(--red);border-color:var(--red)}
+.btn-pax:disabled{opacity:.35;cursor:not-allowed}
+
+/* ── SCAN CARD ── */
+.scan-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--r);overflow:hidden;margin-bottom:20px}
+.scan-head{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+.scan-title{font-size:15px;font-weight:600}
+.scan-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.btn-scan{padding:10px 18px;border-radius:100px;background:var(--amber);color:#000;font-family:'Outfit',sans-serif;font-size:13px;font-weight:700;border:none;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:7px}
+.btn-scan:hover{opacity:.88}
+.scan-viewport{background:#000;overflow:hidden;display:none;position:relative}
+.scan-viewport.active{display:block}
+#qr-driver{width:100%}
+#qr-driver video{width:100%!important;height:auto!important}
+.scan-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.scan-frame{width:190px;height:190px;position:relative}
+.scan-corner{position:absolute;width:24px;height:24px;border-color:var(--amber);border-style:solid;border-width:0}
+.scan-corner.tl{top:0;left:0;border-top-width:3px;border-left-width:3px;border-radius:4px 0 0 0}
+.scan-corner.tr{top:0;right:0;border-top-width:3px;border-right-width:3px;border-radius:0 4px 0 0}
+.scan-corner.bl{bottom:0;left:0;border-bottom-width:3px;border-left-width:3px;border-radius:0 0 0 4px}
+.scan-corner.br{bottom:0;right:0;border-bottom-width:3px;border-right-width:3px;border-radius:0 0 4px 0}
+.scan-line-d{position:absolute;width:170px;left:10px;height:2px;background:linear-gradient(90deg,transparent,var(--amber),transparent);animation:scanline 2s ease-in-out infinite;box-shadow:0 0 10px var(--amber)}
+@keyframes scanline{0%,100%{top:8px}50%{top:172px}}
+.scan-result{padding:14px 18px;display:none}
+.scan-result.show{display:block}
+.scan-ok{background:var(--green-dim);border:1px solid rgba(0,240,123,.25);border-radius:var(--r-sm);padding:14px 16px}
+.scan-err{background:var(--red-dim);border:1px solid rgba(255,69,96,.25);border-radius:var(--r-sm);padding:14px 16px}
+.scan-ok p{font-size:14px;font-weight:600;color:var(--green)}
+.scan-err p{font-size:14px;font-weight:600;color:var(--red)}
+.scan-detail{font-size:12px;color:var(--muted2);margin-top:5px;line-height:1.5}
+
+/* ── PASSENGER LIST ── */
+.pax-list-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:20px}
+.pax-list-head{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;color:var(--muted2);display:flex;justify-content:space-between;align-items:center}
+.pax-list-row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--border)}
+.pax-list-row:last-child{border-bottom:none}
+.pax-av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.pax-av.confirmed{background:rgba(255,255,255,.06);color:var(--muted2)}
+.pax-av.boarded{background:var(--green-dim);color:var(--green)}
+.pax-info{flex:1;min-width:0}
+.pax-n{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pax-d{font-size:11px;color:var(--muted);margin-top:2px}
+.pax-tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:100px;border:1px solid;flex-shrink:0;letter-spacing:.04em}
+.tag-conf{background:rgba(255,255,255,.04);color:var(--muted2);border-color:var(--border2)}
+.tag-brd{background:var(--green-dim);color:var(--green);border-color:rgba(0,240,123,.2)}
+
+/* ── COMPLETE TRIP BTN ── */
+.complete-row{margin-bottom:20px}
+.btn-complete{width:100%;padding:16px;border-radius:var(--r);background:linear-gradient(135deg,var(--amber),#ff9500);color:#000;font-family:'Clash Display',sans-serif;font-size:18px;font-weight:700;border:none;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-complete:hover{opacity:.88}
+.btn-complete:disabled{opacity:.4;cursor:not-allowed;background:var(--card2);color:var(--muted)}
+
+/* ── TRIP STATS ── */
+.trip-stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px}
+.trip-stat{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);padding:14px;text-align:center}
+.trip-stat-val{font-family:'Clash Display',sans-serif;font-size:26px;font-weight:700;line-height:1}
+.trip-stat-lbl{font-size:10px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.04em}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">OAU<span class="logo-accent">Transit</span></div>
+  <div class="sep"></div>
+  <div class="topbar-lbl">Boarding Control</div>
+  <div class="topbar-right">
+    <div class="live-pill"><div class="live-dot"></div><span id="clockEl">--:--</span></div>
+    <a href="driver.html" class="btn-sm">← Driver</a>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- MY BUS -->
+  <div class="sh"><h2>My Bus</h2><span class="badge badge-a" id="busStatusBadge">LOADING</span></div>
+  <div class="my-bus-card">
+    <div class="bus-name" id="busName">--</div>
+    <div class="bus-plate" id="busPlate">--</div>
+    <div class="bus-driver" id="busDriver">--</div>
+  </div>
+
+  <!-- CURRENT SLOT -->
+  <div class="sh"><h2>Current Slot</h2></div>
+  <div class="slot-indicator" id="slotIndicator">
+    <div class="no-slot">Loading slot information…</div>
+  </div>
+
+  <!-- TRIP STATS -->
+  <div class="trip-stats-row">
+    <div class="trip-stat">
+      <div class="trip-stat-val" id="statPassengers" style="color:var(--amber)">0</div>
+      <div class="trip-stat-lbl">On Board</div>
+    </div>
+    <div class="trip-stat">
+      <div class="trip-stat-val" id="statTrips" style="color:var(--green)">0</div>
+      <div class="trip-stat-lbl">Trips Today</div>
+    </div>
+    <div class="trip-stat">
+      <div class="trip-stat-val" id="statServed" style="color:var(--blue)">0</div>
+      <div class="trip-stat-lbl">Served Total</div>
+    </div>
+  </div>
+
+  <!-- PASSENGER COUNTER -->
+  <div class="sh"><h2>Passenger Count</h2></div>
+  <div class="pax-counter">
+    <div class="pax-lbl">Currently on board</div>
+    <div class="pax-display">
+      <div class="pax-num" id="paxNum" style="color:var(--amber)">0</div>
+      <div class="pax-sep">/</div>
+      <div class="pax-cap" id="paxCap">13</div>
+    </div>
+    <div class="pax-bar-track">
+      <div class="pax-bar-fill" id="paxBar" style="width:0%"></div>
+    </div>
+    <div class="pax-actions">
+      <button class="btn-pax sub" id="btnSub" onclick="adjustPax(-1)">−</button>
+      <button class="btn-pax add" id="btnAdd" onclick="adjustPax(1)">+</button>
+    </div>
+  </div>
+
+  <!-- SCAN STUDENT QR -->
+  <div class="sh"><h2>Scan Student Boarding Pass</h2></div>
+  <div class="scan-card">
+    <div class="scan-head">
+      <div><div class="scan-title">📷 Verify Passenger</div><div class="scan-sub">Scan student's phone QR to verify booking</div></div>
+      <button class="btn-scan" id="btnScan" onclick="toggleScanner()"><span>📷</span> Scan</button>
+    </div>
+    <div class="scan-viewport" id="scanViewport">
+      <div id="qr-driver"></div>
+      <div class="scan-overlay">
+        <div class="scan-frame">
+          <div class="scan-corner tl"></div>
+          <div class="scan-corner tr"></div>
+          <div class="scan-corner bl"></div>
+          <div class="scan-corner br"></div>
+          <div class="scan-line-d"></div>
+        </div>
+      </div>
+    </div>
+    <div class="scan-result" id="scanResult"></div>
+  </div>
+
+  <!-- PASSENGER LIST -->
+  <div class="sh"><h2>Passenger Manifest</h2><span class="badge badge-g" id="manifestBadge">0 boarded</span></div>
+  <div class="pax-list-card">
+    <div class="pax-list-head">
+      <span>Boarding list for current slot</span>
+      <span id="paxListCount" style="font-family:'DM Mono',monospace;font-size:12px">0/13</span>
+    </div>
+    <div id="paxListBody">
+      <div style="padding:24px;text-align:center;color:var(--muted);font-size:13px">Waiting for passengers…</div>
+    </div>
+  </div>
+
+  <!-- COMPLETE TRIP -->
+  <div class="complete-row">
+    <button class="btn-complete" id="btnComplete" onclick="completeTrip()" disabled>
+      🏁 Mark Trip Complete
+    </button>
+  </div>
+
+</div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────────────
+let session = null, myBusId = null, myBusCfg = null;
+let slots = [], currentSlot = null, manualPax = 0;
+let scannerActive = false, html5QrCode = null;
+let tripsToday = 0, totalServed = 0;
+
+const BUSES_CFG   = window.SCHED_BUSES    || [];
+const SEAT_CAP    = window.SCHED_SEAT_CAP || 13;
+const CYCLE_MINS  = window.SCHED_CYCLE_MINS || 15;
+
+// ─── INIT ─────────────────────────────────────────────────────────
+function init() {
+  session = requireSession('driver');
+  if (!session) return;
+
+  // Match driver to bus
+  myBusCfg = BUSES_CFG.find(b => b.id === session.bus) || BUSES_CFG[0];
+  myBusId  = myBusCfg?.id;
+
+  document.getElementById('busName').textContent   = myBusCfg?.name || 'Unknown Bus';
+  document.getElementById('busPlate').textContent  = myBusCfg?.plate || '--';
+  document.getElementById('busDriver').textContent = 'Driver: ' + session.name;
+
+  slots = schedGetTodaySlots().filter(s => s.busId === myBusId);
+
+  // Load trip stats from localStorage
+  tripsToday  = parseInt(localStorage.getItem('drv_trips_today_' + today()) || '0');
+  totalServed = parseInt(localStorage.getItem('drv_served_today_' + today()) || '0');
+
+  renderAll();
+  setInterval(tickRender, 1000);
+  setInterval(renderManifest, 10000);
+}
+
+function today() { return new Date().toISOString().split('T')[0]; }
+
+// ─── SLOT SELECTION ───────────────────────────────────────────────
+function findCurrentSlot() {
+  const now = Date.now();
+  // Slot that is currently active (within boarding + trip window)
+  return slots.find(s => s.departureTs <= now + 5 * 60000 && s.departureTs > now - CYCLE_MINS * 60000)
+    || slots.find(s => s.departureTs > now); // upcoming
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────
+function renderAll() {
+  currentSlot = findCurrentSlot();
+  renderSlotIndicator();
+  renderPaxCounter();
+  renderManifest();
+  renderTripStats();
+
+  const badge = document.getElementById('busStatusBadge');
+  if (!currentSlot) { badge.textContent = 'RUSH ENDED'; badge.className = 'badge badge-r'; }
+  else if (Date.now() >= currentSlot.departureTs - 5 * 60000) { badge.textContent = 'BOARDING'; badge.className = 'badge badge-a'; }
+  else { badge.textContent = 'WAITING'; badge.className = 'badge badge-b'; }
+}
+
+function renderSlotIndicator() {
+  const el = document.getElementById('slotIndicator');
+  if (!currentSlot) {
+    el.innerHTML = '<div class="no-slot">All slots for today have been completed. 🎉</div>';
+    document.getElementById('btnComplete').disabled = true;
+    return;
+  }
+  const now = Date.now();
+  const diff = currentSlot.departureTs - now;
+  const bookings = schedGetBookings();
+  const manifest = schedGetManifest(currentSlot.id);
+
+  let countdownTxt = '';
+  if (diff > 0) {
+    const m = Math.floor(diff / 60000), s = Math.floor((diff % 60000) / 1000);
+    countdownTxt = m > 0 ? `Departs in ${m}m ${s}s` : `Departs in ${s}s`;
+  } else {
+    countdownTxt = 'Departed';
+  }
+
+  el.innerHTML = `
+    <div class="slot-now-lbl">Current Slot</div>
+    <div class="slot-now-row">
+      <div class="slot-dep-time">${currentSlot.departureTime}</div>
+      <div class="slot-now-right">
+        <div class="slot-countdown">${countdownTxt}</div>
+        <div class="slot-status-txt">${manifest.length} of ${SEAT_CAP} seats booked</div>
+      </div>
+    </div>`;
+
+  document.getElementById('btnComplete').disabled = manifest.length === 0;
+}
+
+function renderPaxCounter() {
+  const bookings = schedGetBookings();
+  const boarded  = currentSlot ? schedGetManifest(currentSlot.id).filter(b => b.status === 'boarded').length : 0;
+  const pax = Math.max(boarded, manualPax);
+  const pct = Math.min(100, Math.round(pax / SEAT_CAP * 100));
+  const fillClass = pct >= 90 ? 'red' : pct >= 60 ? 'amber' : '';
+  const numColor  = pct >= 90 ? 'var(--red)' : pct >= 60 ? 'var(--amber)' : 'var(--amber)';
+
+  document.getElementById('paxNum').textContent  = pax;
+  document.getElementById('paxNum').style.color  = numColor;
+  document.getElementById('paxCap').textContent  = SEAT_CAP;
+  document.getElementById('paxBar').style.width  = pct + '%';
+  document.getElementById('paxBar').className    = 'pax-bar-fill' + (fillClass ? ' ' + fillClass : '');
+  document.getElementById('btnAdd').disabled     = pax >= SEAT_CAP;
+  document.getElementById('btnSub').disabled     = pax <= 0;
+  document.getElementById('statPassengers').textContent = pax;
+}
+
+function renderManifest() {
+  if (!currentSlot) return;
+  const list = schedGetManifest(currentSlot.id);
+  const boarded = list.filter(b => b.status === 'boarded').length;
+
+  document.getElementById('manifestBadge').textContent = boarded + ' boarded';
+  document.getElementById('paxListCount').textContent  = list.length + '/' + SEAT_CAP;
+
+  if (list.length === 0) {
+    document.getElementById('paxListBody').innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);font-size:13px">No passengers booked for this slot yet.</div>';
+    return;
+  }
+
+  document.getElementById('paxListBody').innerHTML = list.map(p => `
+    <div class="pax-list-row">
+      <div class="pax-av ${p.status}">${p.studentName?.charAt(0)||'?'}</div>
+      <div class="pax-info">
+        <div class="pax-n">${p.studentName}</div>
+        <div class="pax-d">${p.level || ''} ${p.dept || ''} → ${p.destination || ''}</div>
+      </div>
+      <div class="pax-tag ${p.status === 'boarded' ? 'tag-brd' : 'tag-conf'}">${p.status === 'boarded' ? 'BOARDED' : 'CONFIRMED'}</div>
+    </div>`).join('');
+}
+
+function renderTripStats() {
+  document.getElementById('statTrips').textContent  = tripsToday;
+  document.getElementById('statServed').textContent = totalServed;
+}
+
+// ─── TICK ─────────────────────────────────────────────────────────
+function tickRender() {
+  const now = new Date();
+  document.getElementById('clockEl').textContent =
+    now.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  // Auto-update slot indicator countdown every second
+  if (currentSlot) {
+    const diff = currentSlot.departureTs - Date.now();
+    const indicator = document.getElementById('slotIndicator');
+    const cdEl = indicator.querySelector('.slot-countdown');
+    if (cdEl) {
+      if (diff > 0) {
+        const m = Math.floor(diff / 60000), s = Math.floor((diff % 60000) / 1000);
+        cdEl.textContent = m > 0 ? `Departs in ${m}m ${s}s` : `Departs in ${s}s`;
+      } else {
+        cdEl.textContent = 'Departed';
+      }
+    }
+  }
+}
+
+// ─── PAX COUNTER ──────────────────────────────────────────────────
+function adjustPax(delta) {
+  manualPax = Math.max(0, Math.min(SEAT_CAP, manualPax + delta));
+  renderPaxCounter();
+}
+
+// ─── COMPLETE TRIP ────────────────────────────────────────────────
+async function completeTrip() {
+  if (!currentSlot) return;
+  const manifest = schedGetManifest(currentSlot.id);
+  const boarded  = manifest.filter(b => b.status === 'boarded').length || manualPax;
+
+  const btn = document.getElementById('btnComplete');
+  btn.disabled = true; btn.textContent = 'Completing…';
+
+  await schedCompleteTrip(myBusId, currentSlot.id);
+
+  tripsToday++;
+  totalServed += boarded;
+  manualPax = 0;
+  localStorage.setItem('drv_trips_today_' + today(), tripsToday);
+  localStorage.setItem('drv_served_today_' + today(), totalServed);
+
+  // Advance to next slot
+  const prevSlotId = currentSlot.id;
+  slots = schedGetTodaySlots().filter(s => s.busId === myBusId);
+  currentSlot = slots.find(s => s.departureTs > Date.now() - 60000);
+
+  btn.textContent = '✓ Done! Loading next slot…';
+  setTimeout(() => {
+    btn.textContent = '🏁 Mark Trip Complete';
+    renderAll();
+  }, 2000);
+}
+
+// ─── SCANNER ──────────────────────────────────────────────────────
+function toggleScanner() {
+  scannerActive ? stopScanner() : startScanner();
+}
+
+function startScanner() {
+  document.getElementById('scanViewport').classList.add('active');
+  document.getElementById('btnScan').innerHTML = '<span>⏹</span> Stop';
+  scannerActive = true;
+  html5QrCode = new Html5Qrcode('qr-driver');
+  html5QrCode.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 190, height: 190 } },
+    onStudentQRScanned, () => {}
+  ).catch(() => {
+    showScan(false, 'Camera permission denied.', 'Allow camera and try again.');
+    stopScanner();
+  });
+}
+
+function stopScanner() {
+  if (html5QrCode) html5QrCode.stop().catch(() => {}).finally(() => { html5QrCode = null; });
+  document.getElementById('scanViewport').classList.remove('active');
+  document.getElementById('btnScan').innerHTML = '<span>📷</span> Scan';
+  scannerActive = false;
+}
+
+async function onStudentQRScanned(text) {
+  stopScanner();
+
+  // The student's QR contains JSON: { studentId, slotId, name }
+  let data;
+  try { data = JSON.parse(text); } catch {
+    showScan(false, 'Invalid QR code.', 'Ask student to show their OAU Transit boarding pass.');
+    return;
+  }
+
+  if (!data.studentId || !data.slotId) {
+    showScan(false, 'Not a valid boarding pass QR.', 'Student may need to refresh their booking.');
+    return;
+  }
+
+  if (!currentSlot) {
+    showScan(false, 'No active slot right now.', 'Wait for the boarding window to begin.');
+    return;
+  }
+
+  if (data.slotId !== currentSlot.id) {
+    showScan(false, `Wrong slot! This pass is for a different trip.`, `Expected: ${currentSlot.departureTime}`);
+    return;
+  }
+
+  // Mark boarded
+  const bookings = schedGetBookings();
+  const list = bookings[currentSlot.id] || [];
+  const entry = list.find(b => b.studentId === data.studentId);
+
+  if (!entry) {
+    showScan(false, 'Student not found in this slot.', `${data.name || data.studentId} has no booking for ${currentSlot.departureTime}.`);
+    return;
+  }
+
+  if (entry.status === 'boarded') {
+    showScan(false, 'Already boarded!', `${data.name} has already been marked as boarded.`);
+    return;
+  }
+
+  entry.status = 'boarded';
+  entry.boardedAt = Date.now();
+  schedSaveBookings(bookings);
+  manualPax = Math.max(manualPax, list.filter(b => b.status === 'boarded').length);
+
+  showScan(true, `✓ ${data.name || data.studentId} verified!`, `Slot ${currentSlot.departureTime} · ${entry.destination}`);
+  renderAll();
+}
+
+function showScan(ok, msg, detail) {
+  const el = document.getElementById('scanResult');
+  el.className = 'scan-result show';
+  el.innerHTML = ok
+    ? `<div class="scan-ok"><p>${msg}</p><div class="scan-detail">${detail}</div></div>`
+    : `<div class="scan-err"><p>✗ ${msg}</p><div class="scan-detail">${detail}</div></div>`;
+}
+
+window.addEventListener('DOMContentLoaded', init);
+window.addEventListener('beforeunload', () => { if (html5QrCode) html5QrCode.stop().catch(()=>{}); });
+</script>
+</body>
+</html>

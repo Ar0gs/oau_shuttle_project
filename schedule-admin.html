@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#060810">
+<title>OAU Transit — Schedule Admin</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-96x96.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="backend.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&family=Clash+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#060810;--surface:#0c0f1a;--card:#111520;--card2:#171c2e;
+  --border:rgba(255,255,255,.06);--border2:rgba(255,255,255,.11);
+  --text:#e6e8f0;--muted:#5c6180;--muted2:#8890b0;
+  --green:#00f07b;--green-dim:rgba(0,240,123,.1);
+  --amber:#ffb800;--amber-dim:rgba(255,184,0,.1);
+  --red:#ff4560;--red-dim:rgba(255,69,96,.1);
+  --blue:#3d8ef8;--blue-dim:rgba(61,142,248,.1);
+  --r:16px;--r-sm:10px;
+}
+html,body{min-height:100%;font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+
+/* ── TOPBAR ── */
+.topbar{position:sticky;top:0;z-index:300;display:flex;align-items:center;gap:12px;padding:0 18px;height:56px;background:rgba(6,8,16,.92);backdrop-filter:blur(24px);border-bottom:1px solid var(--border)}
+.logo{font-family:'Clash Display',sans-serif;font-size:17px;font-weight:700;letter-spacing:-.3px}
+.logo-accent{color:var(--green)}
+.sep{width:1px;height:16px;background:var(--border2)}
+.topbar-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.btn-sm{padding:6px 13px;border-radius:100px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-family:'Outfit',sans-serif;font-size:12px;cursor:pointer;transition:.2s;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.btn-sm:hover{color:var(--text);border-color:var(--border2)}
+
+/* ── STATS STRIP ── */
+.stats-strip{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--border)}
+.sstat{padding:14px 10px;text-align:center;border-right:1px solid var(--border)}
+.sstat:last-child{border-right:none}
+.sstat-val{font-family:'Clash Display',sans-serif;font-size:22px;font-weight:700;line-height:1}
+.sstat-val.g{color:var(--green)}.sstat-val.a{color:var(--amber)}.sstat-val.b{color:var(--blue)}
+.sstat-lbl{font-size:10px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.05em}
+
+/* ── TABS ── */
+.tabs-bar{display:flex;border-bottom:1px solid var(--border);background:var(--surface);overflow-x:auto}
+.tab-btn{flex:1;min-width:80px;padding:12px 10px;font-family:'Outfit',sans-serif;font-size:12px;font-weight:500;color:var(--muted);border:none;border-bottom:2px solid transparent;background:none;cursor:pointer;transition:.2s;white-space:nowrap}
+.tab-btn.active{color:var(--green);border-bottom-color:var(--green)}
+.tab-btn:hover:not(.active){color:var(--text)}
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+
+/* ── MAIN ── */
+.main{padding:20px 16px 120px;max-width:680px;margin:0 auto}
+
+/* ── SECTION HEADER ── */
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sh h2{font-family:'Clash Display',sans-serif;font-size:17px;font-weight:600}
+.badge{padding:3px 10px;border-radius:100px;font-size:10px;font-weight:700;letter-spacing:.04em;border:1px solid}
+.badge-g{background:var(--green-dim);color:var(--green);border-color:rgba(0,240,123,.2)}
+.badge-a{background:var(--amber-dim);color:var(--amber);border-color:rgba(255,184,0,.2)}
+.badge-b{background:var(--blue-dim);color:var(--blue);border-color:rgba(61,142,248,.2)}
+.badge-r{background:var(--red-dim);color:var(--red);border-color:rgba(255,69,96,.2)}
+
+/* ── BUS BARCODE CARDS ── */
+.barcode-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+@media(max-width:400px){.barcode-grid{grid-template-columns:1fr}}
+.barcode-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--r);overflow:hidden}
+.barcode-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.barcode-bus{font-family:'Clash Display',sans-serif;font-size:16px;font-weight:700}
+.barcode-plate{font-size:11px;color:var(--muted2);font-family:'DM Mono',monospace;margin-top:2px}
+.barcode-qr{padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;background:#fff;border-radius:10px;margin:10px}
+.barcode-token{font-size:9px;color:#333;font-family:'DM Mono',monospace;word-break:break-all;text-align:center;line-height:1.5}
+.barcode-footer{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border)}
+.barcode-footer-lbl{font-size:11px;color:var(--muted)}
+.btn-print{padding:7px 13px;border-radius:100px;background:var(--card2);border:1px solid var(--border2);color:var(--muted2);font-size:12px;cursor:pointer;transition:.2s;font-family:'Outfit',sans-serif}
+.btn-print:hover{color:var(--text)}
+
+/* ── SLOT TABLE ── */
+.slot-table-wrap{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border);margin-bottom:20px}
+.slot-table{width:100%;border-collapse:collapse;font-size:13px}
+.slot-table th{background:var(--card2);padding:10px 14px;text-align:left;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600;border-bottom:1px solid var(--border);font-family:'DM Mono',monospace}
+.slot-table td{padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+.slot-table tr:last-child td{border-bottom:none}
+.slot-table tr:hover td{background:rgba(255,255,255,.02)}
+.td-time{font-family:'Clash Display',sans-serif;font-size:16px;font-weight:700;color:var(--text);white-space:nowrap}
+.td-bus{font-weight:600}
+.td-plate{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2)}
+.pax-bar-wrap{display:flex;align-items:center;gap:8px}
+.pax-bar-track{flex:1;height:6px;background:var(--card2);border-radius:3px;overflow:hidden;min-width:50px}
+.pax-bar-fill{height:100%;border-radius:3px;background:var(--green);transition:width .4s}
+.pax-bar-fill.amber{background:var(--amber)}
+.pax-bar-fill.red{background:var(--red)}
+.pax-count{font-family:'Clash Display',sans-serif;font-size:14px;font-weight:700;min-width:32px;text-align:right}
+.slot-status-pill{display:inline-flex;padding:2px 8px;border-radius:100px;font-size:10px;font-weight:700;letter-spacing:.04em;border:1px solid}
+.status-open{background:var(--green-dim);color:var(--green);border-color:rgba(0,240,123,.2)}
+.status-boarding{background:var(--amber-dim);color:var(--amber);border-color:rgba(255,184,0,.2)}
+.status-departed{background:rgba(255,255,255,.04);color:var(--muted);border-color:var(--border)}
+.status-full{background:var(--red-dim);color:var(--red);border-color:rgba(255,69,96,.2)}
+
+/* ── PASSENGER LIST ACCORDION ── */
+.pax-accordion{margin-bottom:20px}
+.pax-group{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);margin-bottom:8px;overflow:hidden}
+.pax-group-head{padding:12px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:.2s}
+.pax-group-head:hover{background:var(--card2)}
+.pax-group-time{font-family:'Clash Display',sans-serif;font-size:18px;font-weight:700;color:var(--text)}
+.pax-group-bus{font-size:12px;color:var(--muted2)}
+.pax-group-count{margin-left:auto;font-family:'Clash Display',sans-serif;font-size:14px;font-weight:700}
+.pax-group-count.g{color:var(--green)}
+.pax-group-count.a{color:var(--amber)}
+.pax-group-chevron{color:var(--muted);font-size:12px;transition:.2s}
+.pax-group.open .pax-group-chevron{transform:rotate(180deg)}
+.pax-group-body{display:none;border-top:1px solid var(--border)}
+.pax-group.open .pax-group-body{display:block}
+.pax-row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.pax-row:last-child{border-bottom:none}
+.pax-avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.pax-avatar.confirmed{background:var(--green-dim);color:var(--green)}
+.pax-avatar.boarded{background:var(--blue-dim);color:var(--blue)}
+.pax-avatar.no_show{background:rgba(255,255,255,.04);color:var(--muted)}
+.pax-info{flex:1;min-width:0}
+.pax-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pax-detail{font-size:11px;color:var(--muted);margin-top:2px}
+.pax-status-tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:100px;border:1px solid;flex-shrink:0;letter-spacing:.04em}
+.tag-confirmed{background:var(--green-dim);color:var(--green);border-color:rgba(0,240,123,.2)}
+.tag-boarded{background:var(--blue-dim);color:var(--blue);border-color:rgba(61,142,248,.2)}
+.tag-no_show{background:rgba(255,255,255,.04);color:var(--muted);border-color:var(--border)}
+.empty-pax{padding:20px 16px;text-align:center;font-size:13px;color:var(--muted)}
+
+/* ── ANALYTICS ── */
+.analytics-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}
+.an-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.an-val{font-family:'Clash Display',sans-serif;font-size:32px;font-weight:700;line-height:1;margin-bottom:4px}
+.an-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.bus-analytics{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+.bus-an-row{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);padding:14px 16px;display:flex;align-items:center;gap:12px}
+.bus-an-name{font-family:'Clash Display',sans-serif;font-size:16px;font-weight:700;min-width:70px}
+.bus-an-bars{flex:1}
+.bus-an-bar-track{height:6px;background:var(--card2);border-radius:3px;overflow:hidden;margin-bottom:5px}
+.bus-an-bar-fill{height:100%;border-radius:3px;background:var(--green);transition:width .4s}
+.bus-an-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.bus-an-num{font-family:'Clash Display',sans-serif;font-size:20px;font-weight:700;min-width:40px;text-align:right}
+
+/* ── PRINT STYLES ── */
+@media print{
+  .topbar,.tabs-bar,.tab-pane:not(.active),.no-print{display:none!important}
+  .barcode-qr{border:2px solid #000;border-radius:8px}
+  body{background:#fff;color:#000}
+}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">OAU<span class="logo-accent">Transit</span></div>
+  <div class="sep"></div>
+  <div class="topbar-lbl">Schedule Admin</div>
+  <div class="topbar-right">
+    <button class="btn-sm" onclick="window.print()">🖨️ Print</button>
+    <a href="admin.html" class="btn-sm">← Admin</a>
+    <button class="btn-sm" onclick="logout()">Sign Out</button>
+  </div>
+</div>
+
+<!-- STATS STRIP -->
+<div class="stats-strip">
+  <div class="sstat"><div class="sstat-val g" id="ssBooked">--</div><div class="sstat-lbl">Booked Today</div></div>
+  <div class="sstat"><div class="sstat-val a" id="ssBoarded">--</div><div class="sstat-lbl">Boarded</div></div>
+  <div class="sstat"><div class="sstat-val b" id="ssTrips">--</div><div class="sstat-lbl">Trips Done</div></div>
+  <div class="sstat"><div class="sstat-val" id="ssUtil">--</div><div class="sstat-lbl">Utilisation</div></div>
+</div>
+
+<!-- TABS -->
+<div class="tabs-bar">
+  <button class="tab-btn active" onclick="switchTab('barcodes')">🔳 Bus Barcodes</button>
+  <button class="tab-btn" onclick="switchTab('slots')">📋 Slot Overview</button>
+  <button class="tab-btn" onclick="switchTab('passengers')">👥 Passengers</button>
+  <button class="tab-btn" onclick="switchTab('analytics')">📊 Analytics</button>
+</div>
+
+<div class="main">
+
+  <!-- TAB: BARCODES -->
+  <div class="tab-pane active" id="tab-barcodes">
+    <div class="sh" style="margin-top:4px">
+      <h2>Bus QR Barcodes</h2>
+      <span class="badge badge-g">PRINT & PASTE</span>
+    </div>
+    <p style="font-size:13px;color:var(--muted2);margin-bottom:18px;line-height:1.65">
+      Print each QR code and paste it on the corresponding bus. Students scan it to confirm boarding.
+      The QR encodes a unique token that the app verifies in real-time.
+    </p>
+    <div class="barcode-grid" id="barcodeGrid"></div>
+  </div>
+
+  <!-- TAB: SLOTS -->
+  <div class="tab-pane" id="tab-slots">
+    <div class="sh" style="margin-top:4px">
+      <h2>Today's Slot Schedule</h2>
+      <span class="badge badge-a" id="slotTableBadge">Loading</span>
+    </div>
+    <div class="slot-table-wrap">
+      <table class="slot-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Bus</th>
+            <th>Plate</th>
+            <th>Passengers</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="slotTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB: PASSENGERS -->
+  <div class="tab-pane" id="tab-passengers">
+    <div class="sh" style="margin-top:4px">
+      <h2>Passenger Manifests</h2>
+      <span class="badge badge-b" id="passengerBadge">Loading</span>
+    </div>
+    <div class="pax-accordion" id="paxAccordion"></div>
+  </div>
+
+  <!-- TAB: ANALYTICS -->
+  <div class="tab-pane" id="tab-analytics">
+    <div class="sh" style="margin-top:4px">
+      <h2>Today's Analytics</h2>
+      <span class="badge badge-g" id="analyticsBadge">LIVE</span>
+    </div>
+    <div class="analytics-grid" id="analyticsGrid"></div>
+    <div class="sh"><h2>Per-Bus Performance</h2></div>
+    <div class="bus-analytics" id="busAnalytics"></div>
+  </div>
+
+</div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────────────
+let slots = [], session = null;
+const BUSES_CFG    = window.SCHED_BUSES || [];
+const BUS_TOKENS   = window.SCHED_BUS_TOKENS || {};
+const SEAT_CAP     = window.SCHED_SEAT_CAP || 13;
+const CYCLE_MINS   = window.SCHED_CYCLE_MINS || 15;
+
+// ─── INIT ─────────────────────────────────────────────────────────
+function init() {
+  session = requireSession('admin');
+  if (!session) return;
+
+  slots = schedGetTodaySlots();
+  renderAll();
+  setInterval(renderAll, 20000);
+}
+
+function switchTab(id) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelector(`#tab-${id}`).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    if (b.getAttribute('onclick').includes(id)) b.classList.add('active');
+  });
+}
+
+// ─── RENDER ALL ───────────────────────────────────────────────────
+function renderAll() {
+  const bookings = schedGetBookings();
+  const analytics = schedGetAnalytics();
+
+  renderStrip(analytics);
+  renderBarcodes();
+  renderSlotTable(bookings);
+  renderPassengers(bookings);
+  renderAnalytics(analytics);
+}
+
+// ─── STRIP ────────────────────────────────────────────────────────
+function renderStrip(an) {
+  document.getElementById('ssBooked').textContent  = an.totalBooked;
+  document.getElementById('ssBoarded').textContent = an.totalBoarded;
+  document.getElementById('ssTrips').textContent   = an.totalCompleted;
+  document.getElementById('ssUtil').textContent    = an.utilPct + '%';
+}
+
+// ─── BARCODES ─────────────────────────────────────────────────────
+function renderBarcodes() {
+  const el = document.getElementById('barcodeGrid');
+  if (el.innerHTML) return; // render once
+
+  let html = '';
+  BUSES_CFG.forEach(bus => {
+    const token = BUS_TOKENS[bus.id] || bus.id;
+    html += `
+      <div class="barcode-card">
+        <div class="barcode-head">
+          <div>
+            <div class="barcode-bus" style="color:${bus.color}">${bus.name}</div>
+            <div class="barcode-plate">${bus.plate}</div>
+          </div>
+        </div>
+        <div style="padding:10px">
+          <div class="barcode-qr" id="qr-${bus.id}">
+            <div class="barcode-token">${token}</div>
+          </div>
+        </div>
+        <div class="barcode-footer">
+          <span class="barcode-footer-lbl">${bus.driver}</span>
+          <button class="btn-print" onclick="window.print()">🖨️ Print</button>
+        </div>
+      </div>`;
+  });
+  el.innerHTML = html;
+
+  // Generate QRs
+  setTimeout(() => {
+    BUSES_CFG.forEach(bus => {
+      const token = BUS_TOKENS[bus.id] || bus.id;
+      const qrEl = document.getElementById('qr-' + bus.id);
+      if (!qrEl) return;
+      // Clear placeholder text and inject QR above it
+      const tokenDiv = qrEl.querySelector('.barcode-token');
+      const container = document.createElement('div');
+      container.style.marginBottom = '8px';
+      qrEl.insertBefore(container, tokenDiv);
+      try {
+        new QRCode(container, {
+          text: token, width: 140, height: 140,
+          colorDark: '#000000', colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      } catch(e) { container.textContent = '📷'; }
+    });
+  }, 100);
+}
+
+// ─── SLOT TABLE ───────────────────────────────────────────────────
+function renderSlotTable(bookings) {
+  const now = Date.now();
+  let html = '';
+  let openCount = 0;
+
+  slots.forEach(slot => {
+    const booked    = schedSlotBookedCount(slot.id, bookings);
+    const remaining = SEAT_CAP - booked;
+    const pct       = Math.round(booked / SEAT_CAP * 100);
+    const fillClass = pct >= 90 ? 'red' : pct >= 60 ? 'amber' : '';
+    const isBoarding = Math.abs(now - slot.departureTs) < 5 * 60000;
+    const isDep      = now > slot.departureTs + 2 * 60000;
+    const isFull     = remaining <= 0;
+
+    let statusPill = '';
+    if (isDep) statusPill = '<span class="slot-status-pill status-departed">DEPARTED</span>';
+    else if (isBoarding) statusPill = '<span class="slot-status-pill status-boarding">BOARDING</span>';
+    else if (isFull) statusPill = '<span class="slot-status-pill status-full">FULL</span>';
+    else { statusPill = '<span class="slot-status-pill status-open">OPEN</span>'; openCount++; }
+
+    const bus = BUSES_CFG.find(b => b.id === slot.busId);
+
+    html += `
+      <tr>
+        <td class="td-time">${slot.departureTime}</td>
+        <td class="td-bus"><span style="color:${bus?.color||'var(--text)'}">${slot.busName}</span></td>
+        <td class="td-plate">${slot.plate}</td>
+        <td>
+          <div class="pax-bar-wrap">
+            <div class="pax-bar-track">
+              <div class="pax-bar-fill ${fillClass}" style="width:${pct}%"></div>
+            </div>
+            <div class="pax-count" style="color:${pct>=90?'var(--red)':pct>=60?'var(--amber)':'var(--green)'}">${booked}/${SEAT_CAP}</div>
+          </div>
+        </td>
+        <td>${statusPill}</td>
+      </tr>`;
+  });
+
+  document.getElementById('slotTableBody').innerHTML = html;
+  document.getElementById('slotTableBadge').textContent = openCount + ' slots open';
+}
+
+// ─── PASSENGERS ───────────────────────────────────────────────────
+function renderPassengers(bookings) {
+  const now = Date.now();
+  const upcoming = slots.filter(s => s.departureTs > now - 30 * 60000);
+  let totalPax = 0;
+  let html = '';
+
+  upcoming.forEach(slot => {
+    const list = bookings[slot.id] || [];
+    totalPax += list.length;
+    const boarded = list.filter(b => b.status === 'boarded').length;
+    const bus = BUSES_CFG.find(b => b.id === slot.busId);
+
+    html += `
+      <div class="pax-group" id="pg-${slot.id}">
+        <div class="pax-group-head" onclick="toggleGroup('${slot.id}')">
+          <div class="pax-group-time">${slot.departureTime}</div>
+          <div class="pax-group-bus">${slot.busName} · ${slot.plate}</div>
+          <div class="pax-group-count ${list.length>0?'g':'a'}">${boarded}/${list.length} <span style="font-size:11px;font-weight:400;color:var(--muted)">boarded</span></div>
+          <div class="pax-group-chevron">▼</div>
+        </div>
+        <div class="pax-group-body">
+          ${list.length === 0
+            ? '<div class="empty-pax">No bookings for this slot yet.</div>'
+            : list.map((p, i) => `
+              <div class="pax-row">
+                <div class="pax-avatar ${p.status}">${p.studentName?.charAt(0)||'?'}</div>
+                <div class="pax-info">
+                  <div class="pax-name">${p.studentName}</div>
+                  <div class="pax-detail">${p.level || ''} ${p.dept || ''} → ${p.destination || ''}</div>
+                </div>
+                <div class="pax-status-tag tag-${p.status}">${p.status.toUpperCase()}</div>
+              </div>`).join('')}
+        </div>
+      </div>`;
+  });
+
+  if (!html) html = '<div style="text-align:center;color:var(--muted);padding:40px;font-size:14px">No upcoming slots to display.</div>';
+  document.getElementById('paxAccordion').innerHTML = html;
+  document.getElementById('passengerBadge').textContent = totalPax + ' passengers';
+}
+
+function toggleGroup(slotId) {
+  document.getElementById('pg-' + slotId)?.classList.toggle('open');
+}
+
+// ─── ANALYTICS ────────────────────────────────────────────────────
+function renderAnalytics(an) {
+  const el = document.getElementById('analyticsGrid');
+  el.innerHTML = `
+    <div class="an-card"><div class="an-val g">${an.totalBooked}</div><div class="an-lbl">Total Bookings</div></div>
+    <div class="an-card"><div class="an-val a">${an.totalBoarded}</div><div class="an-lbl">Boarded</div></div>
+    <div class="an-card"><div class="an-val b">${an.totalCompleted}</div><div class="an-lbl">Trips Completed</div></div>
+    <div class="an-card"><div class="an-val">${an.utilPct}%</div><div class="an-lbl">Seat Utilisation</div></div>`;
+
+  const busEl = document.getElementById('busAnalytics');
+  let bhtml = '';
+  BUSES_CFG.forEach(bus => {
+    const d = an.perBus[bus.id] || { trips: 0, booked: 0, boarded: 0 };
+    const maxSeats = d.trips * SEAT_CAP;
+    const pct = maxSeats > 0 ? Math.round(d.booked / maxSeats * 100) : 0;
+    bhtml += `
+      <div class="bus-an-row">
+        <div class="bus-an-name" style="color:${bus.color}">${bus.name}</div>
+        <div class="bus-an-bars">
+          <div class="bus-an-bar-track"><div class="bus-an-bar-fill" style="width:${pct}%;background:${bus.color}"></div></div>
+          <div class="bus-an-meta">
+            <span>${d.trips} trips · ${d.boarded} boarded · ${pct}% full</span>
+            <span style="font-family:'DM Mono',monospace;font-size:10px">${bus.plate}</span>
+          </div>
+        </div>
+        <div class="bus-an-num" style="color:${bus.color}">${d.booked}</div>
+      </div>`;
+  });
+  busEl.innerHTML = bhtml;
+
+  document.getElementById('analyticsBadge').textContent = an.utilPct + '% full';
+}
+
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
